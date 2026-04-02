@@ -45,3 +45,6 @@ poetry.toml
 
 build/
 logs/
+# BitNet auto-generated kernels
+include/bitnet-lut-kernels.h
+include/kernel_config.ini
