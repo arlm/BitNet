@@ -217,6 +217,43 @@ optional arguments:
   --quant-embd          Quantize the embeddings to f16
   --use-pretuned, -p    Use the pretuned kernel parameters
 </pre>
+### Docker
+
+You can build and run BitNet inside a Docker container. The Dockerfile accepts two build arguments to control which model is downloaded:
+
+| Build Arg | Default | Description |
+|---|---|---|
+| `MODEL` | `BitNet-b1.58-2B-4T` | Model name (also used as the local directory under `models/`) |
+| `MODEL_REPO` | `microsoft/<MODEL>-gguf` | Hugging Face repository (`<owner>/<repo>`) to download from |
+
+**Build with the default model:**
+```bash
+docker build -t bitnet .
+```
+
+**Build with a custom model name and repo:**
+```bash
+docker build \
+  --build-arg MODEL=<model-name> \
+  --build-arg MODEL_REPO=<hf-owner>/<hf-repo> \
+  -t bitnet .
+```
+
+For example, to use `Llama3-8B-1.58-100B-tokens`:
+```bash
+docker build \
+  --build-arg MODEL=Llama3-8B-1.58-100B-tokens \
+  --build-arg MODEL_REPO=HF1BitLLM/Llama3-8B-1.58-100B-tokens-gguf \
+  -t bitnet .
+```
+
+**Run the container:**
+```bash
+docker run --rm -it -p 108080:8080 bitnet
+```
+
+The inference server will be available at `http://localhost:108080`.
+
 ## Usage
 ### Basic usage
 ```bash

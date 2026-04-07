@@ -112,8 +112,12 @@ RUN python setup_env.py -md "${MODEL_DIR}" -q "${QUANT_TYPE}"
 # ── Stage 5: Runtime ─────────────────────────────────────────────────────────
 FROM ubuntu:24.04 AS runtime
 
+ARG MODEL=BitNet-b1.58-2B-4T
+LABEL org.opencontainers.image.title="${MODEL}"
+
 ENV DEBIAN_FRONTEND=noninteractive \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    MODEL=${MODEL}
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -128,4 +132,6 @@ COPY --from=model-prep /app/BitNet/models ./models
 COPY --from=builder /app/BitNet/run_inference.py ./run_inference.py
 COPY --from=builder /app/BitNet/run_inference_server.py ./run_inference_server.py
 
-CMD ["/bin/bash"]
+EXPOSE 8080
+
+CMD ["sh", "-c", "python run_inference_server.py -m models/${MODEL}/ggml-model-i2_s.gguf --host 127.0.0.1 --port 8080"]
