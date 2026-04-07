@@ -226,6 +226,17 @@ You can build and run BitNet inside a Docker container. The Dockerfile accepts t
 | `MODEL` | `BitNet-b1.58-2B-4T` | Model name (also used as the local directory under `models/`) |
 | `MODEL_REPO` | `microsoft/<MODEL>-gguf` | Hugging Face repository (`<owner>/<repo>`) to download from |
 
+> [!IMPORTANT]
+> **Memory requirements for Docker builds.** The `i2_s` quantisation pipeline converts the model to f32 first, which is the most memory-intensive step. Make sure Docker has enough memory allocated (**Docker Desktop → Settings → Resources → Memory**) before building:
+>
+> | Model size | Minimum Docker memory |
+> |---|---|
+> | ~2B (default) | 12 GB |
+> | ~7–8B | 40 GB |
+> | ~10B | 48 GB |
+>
+> If the build dies with `cannot allocate memory` or the process is killed with `SIGKILL`, the Docker memory limit is too low.
+
 **Build with the default model:**
 ```bash
 docker build -t bitnet .
@@ -247,12 +258,52 @@ docker build \
   -t bitnet .
 ```
 
-**Run the container:**
+**Run the container  as deamon (CPU only):**
 ```bash
-docker run --rm -it -p 108080:8080 bitnet
+docker run -d \
+  --name bitnet \
+  --restart unless-stopped \
+  --cpus 8 \
+  -p 8080:8080 \
+  bitnet
 ```
 
-The inference server will be available at `http://localhost:108080`.
+**Run the container directly (CPU only):**
+```bash
+docker run --rm -it \
+  --name bitnet \
+  --restart unless-stopped \
+  --cpus 8 \
+  -p 8080:8080 \
+  bitnet
+```
+
+**Run the container with GPU support** (requires [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)):
+```bash
+docker run -d \
+  --name bitnet \
+  --restart unless-stopped \
+  --cpus 8 \
+  --gpus all \
+  -p 8080:8080 \
+  bitnet
+```
+
+| Flag | Purpose |
+|---|---|
+| `-d` | Runs the container in the background (detached) |
+| `--rm` | Automatically removes the container when it exits (useful for one-off runs; incompatible with `--restart`) |
+| `-it` | Allocates a pseudo-TTY and keeps STDIN open so you can interact with the container in your terminal |
+| `--name bitnet` | Assigns a human-readable name to the container |
+| `--restart unless-stopped` | Automatically restarts on reboot or crash, unless you explicitly stop it |
+| `--cpus 8` | Limits the container to 8 CPU cores |
+| `--gpus all` | Passes all available GPUs into the container (NVIDIA only) |
+| `-p 8080:8080` | Maps the inference server port to the host |
+
+The inference server will be available at `http://localhost:8080`.
+
+To stop the container: `docker stop bitnet`  
+To start it again manually: `docker start bitnet`
 
 ## Usage
 ### Basic usage

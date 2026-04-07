@@ -1,0 +1,26 @@
+# Exclude files that should NOT invalidate the C++ build layer
+.git
+.gitignore
+.dockerignore
+
+# Documentation & media (non-source)
+README.md
+CODE_OF_CONDUCT.md
+SECURITY.md
+LICENSE
+docs/
+assets/
+media/
+
+# Python bytecache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Models (large; fetched in model-prep stage)
+models/
+
+# CMake artefacts that may exist locally
+build/

@@ -21,6 +21,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
+    ccache \
     cmake \
     gnupg \
     python3 \
@@ -84,11 +85,14 @@ RUN sed -i 's/int8_t \* y_col = y + col \* by;/const int8_t * y_col = y + col * 
 # compile-time flag, so an empty file is sufficient for i2_s builds.
 RUN touch include/bitnet-lut-kernels.h include/kernel_config.ini
 
-RUN cmake -B build \
+RUN --mount=type=cache,target=/root/.ccache \
+    cmake -B build \
         -DBITNET_X86_TL2=OFF \
         -DCMAKE_C_COMPILER=clang \
-        -DCMAKE_CXX_COMPILER=clang++
-RUN cmake --build build --config Release
+        -DCMAKE_CXX_COMPILER=clang++ \
+        -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+    && cmake --build build --config Release
 
 # ── Stage 4: Model download + GGUF quantisation ──────────────────────────────
 # Inherits from python-deps (NOT builder) so that changing MODEL only reruns
@@ -106,7 +110,11 @@ ENV PATH="/opt/bitnet-venv/bin:${PATH}"
 
 # Download the GGUF model, convert to f32, then quantise to i2_s.
 # This mirrors the prepare_model() logic in setup_env.py.
-RUN hf download "${MODEL_REPO}" --local-dir "${MODEL_DIR}" 
+# --mount=type=cache persists ~/.cache/huggingface on the build host so that
+# re-runs (e.g. after a source-code change that busts the builder layer) skip
+# re-downloading files whose etag/hash hasn't changed.
+RUN --mount=type=cache,target=/root/.cache/huggingface \
+    hf download "${MODEL_REPO}" --local-dir "${MODEL_DIR}"
 RUN python setup_env.py -md "${MODEL_DIR}" -q "${QUANT_TYPE}"
 
 # ── Stage 5: Runtime ─────────────────────────────────────────────────────────
@@ -128,10 +136,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app/BitNet
 
 COPY --from=builder /app/BitNet/build ./build
-COPY --from=model-prep /app/BitNet/models ./models
 COPY --from=builder /app/BitNet/run_inference.py ./run_inference.py
 COPY --from=builder /app/BitNet/run_inference_server.py ./run_inference_server.py
 
+COPY --from=model-prep /app/BitNet/models ./models
+
 EXPOSE 8080
 
-CMD ["sh", "-c", "python run_inference_server.py -m models/${MODEL}/ggml-model-i2_s.gguf --host 127.0.0.1 --port 8080"]
+CMD ["sh", "-c", "python3 run_inference_server.py -m models/${MODEL}/ggml-model-i2_s.gguf --host 0.0.0.0 --port 8080"]
